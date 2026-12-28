@@ -1,0 +1,56 @@
+### Prasyarat: aplikasi berjalan; akun customer.a sudah dibuat (lihat http/notification.http langkah 5)
+
+@baseUrl = http://localhost:8080
+
+### 1. Login customer
+# @name loginA
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "customer.a", "password": "Rahasia123" }
+
+### 2. Buat booking (kursi HELD, PENDING_PAYMENT)
+# @name seats
+GET {{baseUrl}}/api/showtimes/1/seats?status=AVAILABLE
+Authorization: Bearer {{loginA.response.body.accessToken}}
+
+###
+# @name booking
+POST {{baseUrl}}/api/bookings
+Authorization: Bearer {{loginA.response.body.accessToken}}
+Content-Type: application/json
+
+{ "showtimeId": 1, "showtimeSeatIds": [ {{seats.response.body.$[0].id}} ] }
+
+### 3. Ajukan perpanjangan -> 201, status PENDING, bookingExpiresAt tidak berubah
+POST {{baseUrl}}/api/bookings/{{booking.response.body.id}}/extension-requests
+Authorization: Bearer {{loginA.response.body.accessToken}}
+Content-Type: application/json
+
+{ "additionalMinutes": 15, "reason": "Macet di jalan" }
+
+### 4. Pengajuan kedua untuk booking yang sama -> 409 Conflict
+POST {{baseUrl}}/api/bookings/{{booking.response.body.id}}/extension-requests
+Authorization: Bearer {{loginA.response.body.accessToken}}
+Content-Type: application/json
+
+{ "additionalMinutes": 10 }
+
+### 5. Booking dan kursi tidak berubah: expiresAt sama, status PENDING_PAYMENT
+GET {{baseUrl}}/api/bookings/{{booking.response.body.id}}
+Authorization: Bearer {{loginA.response.body.accessToken}}
+
+###
+GET {{baseUrl}}/api/showtimes/1/availability
+Authorization: Bearer {{loginA.response.body.accessToken}}
+
+### 6. Lihat pengajuan
+GET {{baseUrl}}/api/bookings/{{booking.response.body.id}}/extension-requests
+Authorization: Bearer {{loginA.response.body.accessToken}}
+
+### 7. Jumlah menit melebihi batas (30) -> 422
+POST {{baseUrl}}/api/bookings/{{booking.response.body.id}}/extension-requests
+Authorization: Bearer {{loginA.response.body.accessToken}}
+Content-Type: application/json
+
+{ "additionalMinutes": 90 }
